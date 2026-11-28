@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jungle Chat - Documentation</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <main class="container">
+
+        <header>
+            <h1>🌴 Project Documentation 🦜</h1>
+            <p>Jungle Chat | Linux Course | Week 5</p>
+        </header>
+
+        <nav>
+            <a href="{{ request.script_root }}/">Back to Chat</a>
+            <a href="https://github.com/Stargate22/week5" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+
+        <section id="documentation">
+            <h2>Project documentation</h2>
+
+            <h3>Project Overview</h3>
+
+            <p>
+                Jungle Chat is a web-based AI chat application created
+                for Week 5 of the Linux course. The application runs on
+                an existing Ubuntu server in CSC cPouta.
+            </p>
+
+            <p>
+                The application uses a locally hosted language model
+                through Ollama and stores conversation history in MariaDB.
+                GitHub Actions handles automated testing and deployment.
+            </p>
+
+            <h3>Application Architecture</h3>
+
+            <pre>
+Browser
+    |
+    v
+Nginx (/viikko5/)
+    |
+    v
+Gunicorn (Unix socket)
+    |
+    v
+Flask application
+    |
+    +-- Ollama (127.0.0.1:11434)
+    |
+    +-- MariaDB (127.0.0.1:3306)
+    </pre>
+
+            <p>
+                Nginx receives HTTP requests and forwards application
+                requests to Gunicorn through a Unix socket.
+                Flask communicates with the local language model
+                and stores chat messages in MariaDB.
+            </p>
+
+            <p>
+                Neither Ollama nor the application server is directly
+                accessible from the internet.
+            </p>
+
+            <h3>CI/CD Pipeline</h3>
+
+            <p>
+                GitHub Actions automatically runs Ruff and pytest
+                on every push and pull request.
+                The automated tests do not require a running
+                language model or MariaDB.
+            </p>
+
+            <p>
+                When all checks pass on the main branch, the application
+                is automatically deployed to the cPouta server.
+                No manual approval is required.
+            </p>
+
+            <ol>
+                <li>Check the Python code with Ruff.</li>
+                <li>Run automated tests with pytest.</li>
+                <li>Transfer application files using SSH and rsync.</li>
+                <li>Install Python dependencies.</li>
+                <li>Apply the database schema.</li>
+                <li>Validate and reload the Nginx configuration.</li>
+                <li>Restart the Jungle Chat systemd service.</li>
+                <li>Verify the deployed Git commit SHA.</li>
+            </ol>
+
+            <h3>Deployment Verification</h3>
+
+            <p>
+                At least four successful automatic deployments were completed
+                during development. The public health endpoint
+                returns the Git commit SHA of the running version.
+            </p>
+
+            <p>
+                <a href="{{ url_for('health') }}">Public health endpoint</a>
+                |
+                <a href="https://github.com/Stargate22/week5/actions" target="_blank" rel="noopener">
+                    GitHub Actions history
+                </a>
+            </p>
+
+            <h3>Failed Deployment Test</h3>
+
+            <p>
+                An intentionally failing test was added to verify
+                that a failed test prevents deployment.
+            </p>
+
+            <pre>
+Lint: Passed
+Tests: 1 failed, 11 passed
+Deployment: Skipped
+</pre>
+
+            <p>
+                The public health endpoint returned the same commit SHA
+                before and after the failed deployment:
+            </p>
+
+            <pre>
+ed48e63104ef87483c88b2b9ab91b5bce013a1f6
+</pre>
+
+            <p>
+                This confirmed that the previous working version
+                remained available on the server.
+                The failing test was then removed and the application
+                was successfully deployed again.
+            </p>
+
+            <p>
+                <a href="https://github.com/Stargate22/week5/actions/runs/46173809546" target="_blank" rel="noopener">
+                    Evidence of the intentionally failed CI/CD run
+                </a>
+            </p>
+
+            <h3>Linux Users and Groups</h3>
+
+            <p>
+                Jungle Chat runs under a dedicated non-login Linux
+                user called chatapp. The ubuntu user owns the application
+                files and handles automated deployment.
+            </p>
+
+            <p>
+                Two separate groups are used to follow the principle
+                of least privilege:
+            </p>
+
+            <ul>
+                <li>chatapp: access to the environment file.</li>
+                <li>chatapp-web: access to the Gunicorn Unix socket.</li>
+                <li>www-data: Nginx user and member of chatapp-web.</li>
+            </ul>
+
+            <p>
+                Nginx can communicate with Gunicorn without having
+                permission to read database credentials.
+            </p>
+
+            <h3>File Ownership and Permissions</h3>
+
+            <pre>
+Application files:   ubuntu:ubuntu       644
+Application folders: ubuntu:ubuntu       755
+Environment folder:  root:chatapp         750
+Environment file:    root:chatapp         640
+Gunicorn socket:     chatapp:chatapp-web   770
+</pre>
+
+            <p>
+                The environment file is stored outside the Git repository
+                at /etc/chatapp/chatapp.env.
+            </p>
+
+            <pre>
+OK: Nginx cannot read secrets
+OK: Chatapp can read secrets
+</pre>
+
+            <h3>Database Permissions</h3>
+
+            <p>
+                The application uses a dedicated MariaDB database
+                and database user called chatapp.
+                The database user has only SELECT and INSERT privileges
+                on the application database.
+            </p>
+
+            <pre>
+$ sudo mariadb -e "SHOW GRANTS FOR 'chatapp'@'localhost';"
+
+GRANT USAGE ON *.* TO `chatapp`@`localhost`
+GRANT SELECT, INSERT ON `chatapp`.* TO `chatapp`@`localhost`
+</pre>
+
+            <h3>GitHub Actions Secrets</h3>
+
+            <p>
+                A separate Ed25519 SSH key pair was created for automated
+                deployment. The following repository secrets are used:
+            </p>
+
+            <ul>
+                <li>CPOUTA_HOST</li>
+                <li>CPOUTA_USER</li>
+                <li>CPOUTA_SSH_KEY</li>
+                <li>CPOUTA_KNOWN_HOSTS</li>
+            </ul>
+
+            <p>
+                Strict SSH host key checking is enabled.
+                Private keys, database passwords and environment files
+                are not included in the GitHub repository.
+            </p>
+
+            <h3>SSH and Network Security</h3>
+
+            <p>
+                GitHub Actions runners use changing IP addresses.
+                Therefore, SSH port 22 is publicly accessible.
+                Password authentication is disabled and SSH keys
+                are required for authentication.
+            </p>
+
+            <pre>
+permitrootlogin prohibit-password
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+</pre>
+
+            <p>
+                The deployment user has passwordless sudo privileges
+                for automated server configuration.
+                Protecting the dedicated deployment key is therefore
+                especially important.
+            </p>
+
+            <p>
+                Ollama and Gunicorn are not directly exposed to the
+                internet. MariaDB access from the private network
+                is restricted to the existing replication server.
+            </p>
+
+            <h3>Nginx Configuration</h3>
+
+            <p>
+                Jungle Chat is available under the /viikko5/ sub-path.
+                A separate Nginx configuration snippet is used to avoid
+                modifying the existing weekly assignments.
+            </p>
+
+            <pre>
+/etc/nginx/snippets/chatapp.conf
+</pre>
+
+            <p>
+                The following include directive was added to the
+                existing Nginx server configuration:
+            </p>
+
+            <pre>
+include snippets/chatapp.conf;
+</pre>
+
+            <p>
+                Nginx serves static files directly and forwards
+                application requests to Gunicorn through a Unix socket.
+                Proxy buffering is disabled to support streaming
+                responses from the language model.
+            </p>
+
+            <p>
+                Every deployment validates the Nginx configuration
+                before reloading it. If validation fails, the previous
+                configuration is restored.
+            </p>
+
+            <h3>Systemd Service</h3>
+
+            <p>
+                Jungle Chat is managed by a dedicated systemd service.
+                The service starts automatically when the server boots
+                and restarts if the application fails.
+            </p>
+
+            <pre>
+Service: chatapp.service
+User: chatapp
+Group: chatapp-web
+SupplementaryGroups: chatapp
+Restart: on-failure
+NoNewPrivileges: true
+PrivateTmp: true
+ProtectSystem: full
+ProtectHome: true
+</pre>
+
+            <p>
+                Gunicorn uses two workers with eight threads per worker.
+                The application communicates with Nginx through the
+                following Unix socket:
+            </p>
+
+            <pre>
+/run/chatapp/gunicorn.sock
+</pre>
+
+            <p>
+                The deployment script restarts only the Jungle Chat
+                application service. Existing weekly applications
+                are left unchanged.
+            </p>
+
+            <h3>Reboot Verification</h3>
+
+            <p>
+                Server A was successfully rebooted to verify automatic
+                service startup.
+            </p>
+
+            <pre>
+nginx: enabled
+mariadb: enabled
+ollama: enabled
+chatapp: enabled
+viikko2: enabled
+</pre>
+
+            <p>
+                All five services started successfully after the reboot.
+                All previous weekly websites and Jungle Chat remained
+                accessible.
+            </p>
+
+            <h3>Local AI Model</h3>
+
+            <p>
+                Jungle Chat uses the Qwen2.5 0.5B language model
+                through Ollama. This lightweight model was selected
+                because it can run on a CPU without a dedicated GPU.
+            </p>
+
+            <p>
+                All AI processing takes place on the local cPouta server.
+                No external AI API or API key is required.
+            </p>
+
+            <pre>
+Model: qwen2.5:0.5b
+Model ID: a8b0c5157701
+Download size: 397 MB
+Loaded model size: 486 MB
+Processor: 100% CPU
+Context size: 4096 tokens
+Runner: llamacpp
+</pre>
+
+            <h3>Server Resources</h3>
+
+            <p>
+                Memory and disk usage were checked before installing
+                the application. The existing server had enough
+                resources to run the selected language model.
+            </p>
+
+            <pre>
+Before installation:
+
+Total RAM:       7.6 GiB
+Used RAM:        687 MiB
+Available RAM:   6.9 GiB
+Used disk space: 3.0 GB
+Free disk space: 74 GB
+</pre>
+
+            <p>
+                The following measurements were collected after
+                installation while the language model was loaded.
+            </p>
+
+            <pre>
+Total RAM:       7.6 GiB
+Used RAM:        1.3 GiB
+Available RAM:   6.3 GiB
+Swap:            0 B
+
+Total disk:      77 GB
+Used disk space: 5.9 GB
+Free disk space: 71 GB
+Disk usage:      8%
+</pre>
+
+            <p>
+                The measurements showed that the existing server
+                had sufficient memory and disk space.
+                No server resizing or additional swap space was needed.
+            </p>
+
+            <h3>Model Verification</h3>
+
+            <p>
+                The local language model was successfully tested
+                directly on the server and through the Jungle Chat
+                web interface.
+            </p>
+
+            <pre>
+Test: Say hello in one sentence.
+
+Response:
+Hello! How may I assist you today?
+</pre>
+
+            <h3>MariaDB and Conversation History</h3>
+
+            <p>
+                Jungle Chat uses a dedicated MariaDB database called
+                chatapp. Conversation history is stored in the
+                messages table.
+            </p>
+
+            <p>
+                Each message contains a session ID, message role,
+                message content and creation timestamp.
+            </p>
+
+            <p>
+                A randomly generated session ID is stored in the
+                browser's local storage. This allows conversation
+                history to remain available after refreshing the page.
+            </p>
+
+            <h3>Browser Session Verification</h3>
+
+            <p>
+                Separate browser sessions were tested using a normal
+                browser window and an incognito window.
+                Different messages were sent in each window.
+            </p>
+
+            <p>
+                Both conversations remained available after refreshing
+                the pages, and the conversation histories did not mix.
+            </p>
+
+            <pre>
+User messages:      2
+Assistant messages: 2
+Separate sessions:  2
+</pre>
+
+            <h3>Database Replication</h3>
+
+            <p>
+                The existing MariaDB replication from Week 4 also
+                includes the Jungle Chat database.
+                No changes to the replication configuration were needed.
+            </p>
+
+            <p>
+                The binary log database filters on server A were empty,
+                and the chatapp database was found on server B.
+            </p>
+
+            <pre>
+binlog_do_db:     empty
+binlog_ignore_db: empty
+</pre>
+
+            <p>
+                Message counts and session counts were checked
+                directly on both servers.
+            </p>
+
+            <pre>
+                     Server A    Server B
+Database chatapp:    Exists      Exists
+User messages:      2           2
+Assistant messages: 2           2
+Separate sessions:  2           2
+</pre>
+
+            <p>
+                The matching results confirmed that the chat messages
+                were replicated to server B.
+                The application continues to use server A as its
+                primary database server.
+            </p>
+
+            <p>
+                The existing Week 4 replication configuration
+                was preserved.
+            </p>
+
+            <h3>Automated Testing</h3>
+
+            <p>
+                The application contains 12 automated tests.
+                The tests cover the application routes, input validation,
+                chat responses, conversation history, separate sessions
+                and error handling.
+            </p>
+
+            <pre>
+ruff check .
+All checks passed!
+
+python -m pytest
+12 passed
+</pre>
+
+            <h3>Server Evidence</h3>
+
+            <p>
+                The following command outputs were collected
+                from server A during final verification.
+                Sensitive information has been excluded.
+            </p>
+
+            <h4>Systemd Service Status</h4>
+
+            <pre>
+$ sudo systemctl status chatapp --no-pager
+
+chatapp.service - Jungle Chat - Flask and Gunicorn
+Loaded: loaded; enabled
+Active: active (running)
+Main PID: 275951 (gunicorn)
+Tasks: 5
+Memory: 68.9M (peak: 69.1M)
+</pre>
+
+            <pre>
+$ sudo systemctl show chatapp -p User -p Group
+
+User=chatapp
+Group=chatapp-web
+</pre>
+
+            <h4>Application File Permissions</h4>
+
+            <pre>
+$ ls -l /opt/chatapp/app
+
+-rw-r--r-- 1 ubuntu ubuntu README.md
+-rw-rw-r-- 1 ubuntu ubuntu REVISION
+-rw-r--r-- 1 ubuntu ubuntu app.py
+-rw-r--r-- 1 ubuntu ubuntu db.py
+drwxr-xr-x 5 ubuntu ubuntu deploy
+-rw-r--r-- 1 ubuntu ubuntu pyproject.toml
+-rw-r--r-- 1 ubuntu ubuntu requirements-dev.txt
+-rw-r--r-- 1 ubuntu ubuntu requirements.txt
+drwxr-xr-x 2 ubuntu ubuntu scripts
+drwxr-xr-x 2 ubuntu ubuntu static
+drwxr-xr-x 2 ubuntu ubuntu templates
+-rw-r--r-- 1 ubuntu ubuntu test_app.py
+</pre>
+
+            <h4>Environment File Permissions</h4>
+
+            <pre>
+$ sudo ls -ld /etc/chatapp
+
+drwxr-x--- 2 root chatapp /etc/chatapp
+
+$ sudo ls -l /etc/chatapp/chatapp.env
+
+-rw-r----- 1 root chatapp /etc/chatapp/chatapp.env
+</pre>
+
+            <h4>Unix Socket Permissions</h4>
+
+            <pre>
+$ sudo ls -l /run/chatapp/
+
+srwxrwx--- 1 chatapp chatapp-web gunicorn.sock
+</pre>
+
+            <h4>Installed Language Model</h4>
+
+            <pre>
+$ ollama list
+
+NAME            ID              SIZE
+qwen2.5:0.5b    a8b0c5157701    397 MB
+</pre>
+
+            <h4>Memory Usage with Model Loaded</h4>
+
+            <pre>
+$ free -h
+
+       total   used   free   shared   buff/cache   available
+Mem:   7.6Gi   1.3Gi  2.1Gi  5.0Mi    4.5Gi        6.3Gi
+Swap:  0B      0B     0B
+</pre>
+
+            <h4>Listening Network Ports</h4>
+
+            <pre>
+$ sudo ss -ltnp
+
+Local Address:Port     Process
+127.0.0.1:3306         mariadbd
+192.168.1.71:3306      mariadbd
+127.0.0.1:11434        ollama
+127.0.0.1:8000         gunicorn (Week 2)
+127.0.0.1:38771        llama-server
+0.0.0.0:22             sshd
+0.0.0.0:80             nginx
+[::]:22                sshd
+[::]:80                nginx
+</pre>
+
+            <h4>Jungle Chat Unix Socket</h4>
+
+            <pre>
+$ sudo ss -lxnp | grep /run/chatapp/gunicorn.sock
+
+u_str LISTEN 0 2048 /run/chatapp/gunicorn.sock
+</pre>
+
+            <p>
+                Jungle Chat does not listen on a TCP port.
+                Only Nginx provides public HTTP access to the application.
+            </p>
+
+            <h4>External Network Tests</h4>
+
+            <pre>
+Port 11434 (Ollama):    TcpTestSucceeded: False
+Port 8000  (Gunicorn):  TcpTestSucceeded: False
+Port 3306  (MariaDB):   TcpTestSucceeded: False
+</pre>
+
+            <p>
+                All three connection tests were performed from
+                an external Windows computer.
+            </p>
+
+            <h3>Final Verification Results</h3>
+
+            <ul>
+                <li>Python linting: Passed.</li>
+                <li>All 12 automated tests: Passed.</li>
+                <li>Automatic deployment: Passed.</li>
+                <li>Failed deployment prevention: Passed.</li>
+                <li>Local AI model response: Passed.</li>
+                <li>Persistent conversation history: Passed.</li>
+                <li>Separate browser sessions: Passed.</li>
+                <li>Database replication: Passed.</li>
+                <li>External network security tests: Passed.</li>
+                <li>Automatic startup after reboot: Passed.</li>
+                <li>Previous weekly websites: Passed.</li>
+            </ul>
+
+            <h3>Problems Solved</h3>
+
+            <h4>File Permissions and Security</h4>
+
+            <p>
+                Initially, the Nginx user belonged to the same group
+                that had permission to read the environment file.
+                This was improved by creating a separate group
+                called chatapp-web for Unix socket access.
+            </p>
+
+            <p>
+                The solution follows the principle of least privilege
+                and prevents Nginx from reading database credentials.
+            </p>
+
+            <h4>Gunicorn Control Socket</h4>
+
+            <p>
+                Gunicorn initially reported a permission error
+                because its control server attempted to access
+                the service user's home directory.
+            </p>
+
+            <p>
+                The unused control socket was disabled with the
+                --no-control-socket option. This resolved the error
+                without weakening the systemd security settings.
+            </p>
+
+            <h4>Duplicate Test File</h4>
+
+            <p>
+                One CI/CD run failed because a duplicate test file
+                was accidentally placed in the static directory.
+                The duplicate file was removed and the automated
+                tests passed again.
+            </p>
+
+            <h4>GitHub Actions Updates</h4>
+
+            <p>
+                The GitHub Actions components were updated to resolve
+                Node.js 20 deprecation warnings.
+            </p>
+
+            <h4>Windows and Linux Line Endings</h4>
+
+            <p>
+                Development was performed on Windows, while the
+                application runs on Linux. A .gitattributes file
+                was used to ensure consistent LF line endings
+                in the Git repository.
+            </p>
+
+            <h3>Lessons Learned</h3>
+
+            <p>
+                During this project, I learned how to build and deploy
+                a Python web application using automated CI/CD,
+                Linux services, Nginx, MariaDB and a local AI model.
+            </p>
+
+            <p>
+                I also learned how important automated testing,
+                file permissions, separate service users and secure
+                handling of credentials are in server administration.
+            </p>
+
+            <p>
+                The intentionally failing test demonstrated how
+                a CI/CD pipeline protects a working application
+                from unsuccessful updates.
+            </p>
+
+
+
+        </section>
+
+    </main>
+</body>
+
+</html>

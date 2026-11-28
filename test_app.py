@@ -149,4 +149,7 @@ def test_database_error(client, monkeypatch):
 
     assert response.status_code == 503
 
-
+def test_documentation_page(client):
+    response = client.get("/documentation")
+    assert response.status_code == 200
+    assert b"Project Documentation" in response.data
