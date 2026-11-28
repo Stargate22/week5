@@ -1,0 +1,96 @@
+
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Lint and tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run Ruff
+        run: ruff check .
+
+      - name: Run tests
+        run: python -m pytest
+
+      - name: Check deployment script
+        run: bash -n scripts/deploy.sh
+
+  deploy:
+    name: Deploy Jungle Chat
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    env:
+      HOST: ${{ secrets.CPOUTA_HOST }}
+      SSH_USER: ${{ secrets.CPOUTA_USER }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.CPOUTA_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.CPOUTA_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+          cat >> ~/.ssh/config <<EOF
+          Host cpouta
+            HostName $HOST
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Copy application files
+        run: |
+          rsync -az --delete --chmod=D755,F644 \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '.venv' \
+            --exclude '__pycache__' \
+            --exclude '.pytest_cache' \
+            --exclude '.ruff_cache' \
+            --exclude 'REVISION' \
+            ./ cpouta:/opt/chatapp/app/
+
+      - name: Run deployment script
+        run: ssh cpouta "bash /opt/chatapp/app/scripts/deploy.sh ${{ github.sha }}"
+
+      - name: Verify deployment
+        run: |
+          curl -fsS --retry 5 --retry-delay 3 \
+            "http://$HOST/viikko5/health" | grep -qx "${{ github.sha }}"
+
+          curl -fsS "http://$HOST/viikko5/" | grep -q 'id="chat-form"'
+
+          curl -fsS -o /dev/null "http://$HOST/viikko5/static/app.js"
+          curl -fsS -o /dev/null "http://$HOST/viikko5/static/style.css"
+          curl -fsS -o /dev/null "http://$HOST/viikko5/static/jungle-bg.jpg"
+
+          echo "Deployment verified successfully"

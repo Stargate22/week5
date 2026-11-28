@@ -1,0 +1,32 @@
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+
+# Secrets
+.env
+*.env
+*.pem
+cpouta_deploy
+cpouta_deploy.pub
+id_rsa*
+id_ed25519*
+
+# Database backups
+*.sql.gz
+databases.sql
+
+# Test caches
+.pytest_cache/
+.ruff_cache/
+
+# Editor settings
+.vscode/
+.idea/
+
+# Deployment version
+REVISION

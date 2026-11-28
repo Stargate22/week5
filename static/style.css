@@ -1,0 +1,206 @@
+
+/* Page background */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    color: #16452b;
+    background-color: #176b3a;
+    background-image: url("jungle-bg.jpg");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
+
+/* Main content */
+.container {
+    max-width: 750px;
+    margin: 35px auto;
+    padding: 20px;
+}
+
+/* Page title */
+header {
+    background: #14532d;
+    color: #ffffff;
+    text-align: center;
+    padding: 20px;
+    border-radius: 25px;
+    border: 4px solid #facc15;
+    margin-bottom: 20px;
+}
+
+h1 {
+    font-size: 42px;
+    color: #fde047;
+    margin: 10px 0;
+}
+
+.model {
+    color: #bef264;
+    font-size: 14px;
+}
+
+/* Chat area */
+.chat-box {
+    background: #fffef3;
+    padding: 20px;
+    border-radius: 25px;
+    border: 4px solid #22c55e;
+}
+
+#messages {
+    height: 350px;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Message bubbles */
+.message {
+    padding: 14px;
+    border-radius: 18px;
+    max-width: 85%;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.assistant {
+    background: #bbf7d0;
+    align-self: flex-start;
+}
+
+.user {
+    background: #fde68a;
+    align-self: flex-end;
+}
+
+/* Message input */
+#chat-form {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+#message-input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px;
+    border: 2px solid #22c55e;
+    border-radius: 20px;
+    font-size: 16px;
+}
+
+button {
+    background: #f97316;
+    color: #ffffff;
+    border: none;
+    padding: 14px 25px;
+    border-radius: 20px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #c2410c;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#status {
+    font-size: 14px;
+    text-align: center;
+    color: #166534;
+}
+
+/* Previous assignments */
+.navigation {
+    background: #fde047;
+    text-align: center;
+    padding: 15px;
+    margin-top: 20px;
+    border-radius: 25px;
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+nav a {
+    background: #15803d;
+    color: white;
+    padding: 12px 18px;
+    border-radius: 15px;
+    text-decoration: none;
+}
+
+nav a:hover {
+    background: #14532d;
+}
+
+/* Footer */
+footer {
+    background: #14532d;
+    color: white;
+    text-align: center;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 25px;
+}
+
+footer a {
+    color: #fde047;
+    margin: 10px;
+}
+
+/* Project documentation */
+#documentation {
+    background: #fffef3;
+    padding: 25px;
+    margin-top: 20px;
+    border-radius: 25px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+#documentation h2 {
+    text-align: center;
+}
+
+#documentation pre {
+    overflow-x: auto;
+}
+
+/* Mobile layout */
+@media (max-width: 600px) {
+    .container {
+        margin: 10px auto;
+        padding: 10px;
+    }
+
+    h1 {
+        font-size: 30px;
+    }
+
+    #messages {
+        height: 300px;
+    }
+
+    button {
+        padding: 12px;
+    }
+}
