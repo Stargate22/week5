@@ -148,3 +148,6 @@ def test_database_error(client, monkeypatch):
     )
 
     assert response.status_code == 503
+
+def test_deployment_gate():
+    assert 1 == 2
